@@ -22,3 +22,8 @@ variable "github_environment" {
   description = "GitHub Actions Environment name allowed to impersonate the deployer service account (e.g., dev)."
   type        = string
 }
+
+variable "terraform_service_account_email" {
+  description = "Email of the bootstrapped Terraform IaC service account granted scoped actAs on API runtime and migrator service accounts."
+  type        = string
+}

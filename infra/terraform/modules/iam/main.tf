@@ -61,6 +61,20 @@ resource "google_service_account_iam_member" "deployer_act_as_migrator" {
   member             = "serviceAccount:${google_service_account.deployer.email}"
 }
 
+# Allow Terraform IaC service account to actAs ONLY the API runtime and migrator service accounts
+# when creating or updating Cloud Run services/jobs (roles/iam.serviceAccountAdmin does not include actAs).
+resource "google_service_account_iam_member" "terraform_act_as_runtime" {
+  service_account_id = google_service_account.api_runtime.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${var.terraform_service_account_email}"
+}
+
+resource "google_service_account_iam_member" "terraform_act_as_migrator" {
+  service_account_id = google_service_account.api_migrator.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${var.terraform_service_account_email}"
+}
+
 # Restrict Workload Identity Federation impersonation of sa-deployer to the exact GitHub repo + environment.
 resource "google_service_account_iam_member" "deployer_wif_user" {
   service_account_id = google_service_account.deployer.name
