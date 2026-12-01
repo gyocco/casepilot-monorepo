@@ -113,4 +113,6 @@ jobs:
           TF_VAR_database_name: ${{ vars.NEON_DEV_DATABASE_NAME }}
           TF_VAR_database_runtime_user: ${{ vars.NEON_DEV_RUNTIME_USER }}
           TF_VAR_database_migrator_user: ${{ vars.NEON_DEV_MIGRATOR_USER }}
+          TF_VAR_terraform_service_account_email: ${{ vars.WIF_TERRAFORM_SA }}
+          TF_VAR_secret_admin_members: ${{ vars.TF_SECRET_ADMIN_MEMBERS || '[]' }}
         run: terraform plan -no-color -input=false

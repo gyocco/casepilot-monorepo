@@ -133,6 +133,7 @@ En GitHub → **Settings → Environments → New environment → `dev`**:
 | `NEON_DEV_DATABASE_NAME` | `casepilot_dev` | `infra-plan`, `infra-apply-dev` |
 | `NEON_DEV_RUNTIME_USER` | `casepilot_app` | `infra-plan`, `infra-apply-dev` |
 | `NEON_DEV_MIGRATOR_USER` | `casepilot_migrator` | `infra-plan`, `infra-apply-dev` |
+| `TF_SECRET_ADMIN_MEMBERS` | *(Opcional)* JSON con IAM members humanos (ej. `["user:dev@example.com"]`) para `secretAccessor` en DEV | `infra-plan`, `infra-apply-dev` |
 
 ---
 

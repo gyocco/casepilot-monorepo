@@ -2,6 +2,12 @@ locals {
   environment_short = "dev"
   app_env           = "development"
 
+  terraform_service_account_email = (
+    var.terraform_service_account_email != ""
+    ? var.terraform_service_account_email
+    : "sa-terraform-${local.environment_short}@${var.gcp_project_id}.iam.gserviceaccount.com"
+  )
+
   # Explicitly excludes sqladmin.googleapis.com in DEV (Neon Free Tier is used per ADR 0021).
   required_services = [
     "artifactregistry.googleapis.com",
@@ -27,11 +33,12 @@ module "project_services" {
 module "iam" {
   source = "../../modules/iam"
 
-  project_id                  = var.gcp_project_id
-  environment_short           = local.environment_short
-  workload_identity_pool_name = var.workload_identity_pool_name
-  github_repository           = var.github_repository
-  github_environment          = var.github_environment
+  project_id                      = var.gcp_project_id
+  environment_short               = local.environment_short
+  workload_identity_pool_name     = var.workload_identity_pool_name
+  github_repository               = var.github_repository
+  github_environment              = var.github_environment
+  terraform_service_account_email = local.terraform_service_account_email
 
   depends_on = [module.project_services]
 }
@@ -122,6 +129,7 @@ module "cloud_run" {
 
   depends_on = [
     module.project_services,
+    module.iam,
     module.artifact_registry,
     module.secret_manager,
     module.firebase,

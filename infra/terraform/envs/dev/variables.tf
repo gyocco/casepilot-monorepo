@@ -124,3 +124,9 @@ variable "secret_admin_members" {
   type        = list(string)
   default     = []
 }
+
+variable "terraform_service_account_email" {
+  description = "Optional email of the bootstrapped Terraform IaC service account. Defaults to sa-terraform-dev@<gcp_project_id>.iam.gserviceaccount.com."
+  type        = string
+  default     = ""
+}
