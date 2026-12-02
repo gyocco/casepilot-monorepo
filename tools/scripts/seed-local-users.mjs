@@ -175,8 +175,8 @@ async function ensureEmulatorUser(emulatorOrigin, user, password) {
   };
 }
 
-async function bootstrapUser(apiOrigin, idToken) {
-  const result = await fetchJson(`${apiOrigin}/auth/me/bootstrap`, {
+async function provisionUser(apiOrigin, idToken) {
+  const result = await fetchJson(`${apiOrigin}/auth/me/provision`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${idToken}`,
@@ -184,7 +184,7 @@ async function bootstrapUser(apiOrigin, idToken) {
     },
   });
   if (!result.ok || !result.body?.profile?.id) {
-    throw new Error(`Bootstrap failed (status ${result.status}): ${JSON.stringify(result.body)}`);
+    throw new Error(`Provision failed (status ${result.status}): ${JSON.stringify(result.body)}`);
   }
   return {
     userId: result.body.profile.id,
@@ -296,7 +296,7 @@ async function main() {
   const seeded = [];
   for (const user of SEED_USERS) {
     const authUser = await ensureEmulatorUser(emulatorOrigin, user, password);
-    const apiUser = await bootstrapUser(apiOrigin, authUser.idToken);
+    const apiUser = await provisionUser(apiOrigin, authUser.idToken);
     seeded.push({
       ...user,
       uid: authUser.localId,

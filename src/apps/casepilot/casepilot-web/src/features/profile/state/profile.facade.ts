@@ -28,17 +28,13 @@ export class ProfileFacade {
   readonly timezone = signal('');
 
   async load(): Promise<void> {
-    this.loading.set(true);
-    this.errorMessage.set(null);
-    try {
-      const response = await firstValueFrom(this.api.bootstrapCurrentUser());
-      this.applyProfile(response.profile);
-    } catch (error: unknown) {
-      const normalized = normalizeHttpError(error);
-      this.errorMessage.set(normalized.message);
-    } finally {
-      this.loading.set(false);
+    const hydrated = this.auth.profile();
+    if (hydrated) {
+      this.errorMessage.set(null);
+      this.applyProfile(hydrated);
+      return;
     }
+    await this.reload();
   }
 
   async reload(): Promise<void> {
@@ -47,6 +43,7 @@ export class ProfileFacade {
     this.successMessage.set(null);
     try {
       const response = await firstValueFrom(this.api.getCurrentUserProfile());
+      this.auth.setProfile(response.profile);
       this.applyProfile(response.profile);
     } catch (error: unknown) {
       this.errorMessage.set(normalizeHttpError(error).message);
@@ -78,6 +75,7 @@ export class ProfileFacade {
         displayName: display.length > 0 ? display : null,
         timezone: tz.length > 0 ? tz : null,
       }));
+      this.auth.setProfile(response.profile);
       this.applyProfile(response.profile);
       this.successMessage.set(`Perfil actualizado (versión ${response.profile.version}).`);
     } catch (error: unknown) {

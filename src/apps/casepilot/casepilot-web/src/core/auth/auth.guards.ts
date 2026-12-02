@@ -6,12 +6,31 @@ export const authGuard: CanActivateFn = async () => {
   const auth = inject(AuthFacade);
   const router = inject(Router);
   await auth.waitUntilReady();
-  return auth.isAuthenticated() ? true : router.createUrlTree(['/auth/login']);
+  if (!auth.isAuthenticated()) {
+    return router.createUrlTree(['/auth/login']);
+  }
+  try {
+    await auth.ensureSessionReady();
+    return true;
+  } catch {
+    return router.createUrlTree(['/auth/login']);
+  }
 };
 
 export const guestGuard: CanActivateFn = async () => {
   const auth = inject(AuthFacade);
   const router = inject(Router);
   await auth.waitUntilReady();
-  return auth.isAuthenticated() ? router.createUrlTree(['/profile']) : true;
+  if (!auth.isAuthenticated()) {
+    return true;
+  }
+  if (auth.needsProvisioningRecovery()) {
+    return true;
+  }
+  try {
+    await auth.ensureSessionReady();
+    return router.createUrlTree(['/profile']);
+  } catch {
+    return true;
+  }
 };

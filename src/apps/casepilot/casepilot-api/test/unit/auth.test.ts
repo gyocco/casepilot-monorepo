@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ConflictError, ForbiddenError, ValidationError, type UnitOfWork } from '@casepilot/abstractions';
+import { ConflictError, ForbiddenError, PersistenceError, ValidationError, type UnitOfWork } from '@casepilot/abstractions';
 import type { VerifiedIdentity } from '@casepilot/auth';
-import { BootstrapCurrentUserHandler } from '../../src/application/auth/bootstrap-current-user/bootstrap-current-user.handler.js';
-import { BootstrapCurrentUserRequest } from '../../src/application/auth/bootstrap-current-user/bootstrap-current-user.request.js';
 import { GetCurrentUserProfileHandler } from '../../src/application/auth/get-current-user-profile/get-current-user-profile.handler.js';
 import { GetCurrentUserProfileRequest } from '../../src/application/auth/get-current-user-profile/get-current-user-profile.request.js';
+import { ProvisionCurrentUserHandler } from '../../src/application/auth/provision-current-user/provision-current-user.handler.js';
+import { ProvisionCurrentUserRequest } from '../../src/application/auth/provision-current-user/provision-current-user.request.js';
 import type { AuthScope } from '../../src/application/auth/shared/current-user-profile.response.js';
 import { UpdateCurrentUserProfileHandler } from '../../src/application/auth/update-current-user-profile/update-current-user-profile.handler.js';
 import { UpdateCurrentUserProfileRequest } from '../../src/application/auth/update-current-user-profile/update-current-user-profile.request.js';
@@ -80,7 +80,7 @@ function createAuthFixture() {
   };
 
   const work: UnitOfWork<AuthScope> = { execute: operation => operation(scope) };
-  return { work, runtime, usersStore, accountsStore, membersStore };
+  return { scope, work, runtime, usersStore, identitiesStore, accountsStore, membersStore };
 }
 
 const adaActor: VerifiedIdentity = {
@@ -91,11 +91,11 @@ const adaActor: VerifiedIdentity = {
   displayName: 'Ada Lovelace',
 };
 
-void test('BootstrapCurrentUserHandler provisions User, UserIdentity, BusinessAccount and OWNER Member idempotently', async () => {
+void test('ProvisionCurrentUserHandler provisions User, UserIdentity, BusinessAccount and OWNER Member idempotently', async () => {
   const { work, runtime, usersStore, accountsStore, membersStore } = createAuthFixture();
-  const bootstrap = new BootstrapCurrentUserHandler(work, runtime);
+  const provision = new ProvisionCurrentUserHandler(work, runtime);
 
-  const first = await bootstrap.execute(new BootstrapCurrentUserRequest(adaActor));
+  const first = await provision.execute(new ProvisionCurrentUserRequest(adaActor));
   assert.equal(first.provisioned, true);
   assert.equal(first.profile.email, 'ada@casepilot.test');
   assert.equal(first.profile.firstName, 'Ada');
@@ -106,11 +106,61 @@ void test('BootstrapCurrentUserHandler provisions User, UserIdentity, BusinessAc
   assert.equal(accountsStore.size, 1);
   assert.equal(membersStore.size, 1);
 
-  const second = await bootstrap.execute(new BootstrapCurrentUserRequest(adaActor));
+  const second = await provision.execute(new ProvisionCurrentUserRequest(adaActor));
   assert.equal(second.provisioned, false);
   assert.equal(second.profile.id, first.profile.id);
   assert.equal(usersStore.size, 1);
   assert.equal(accountsStore.size, 1);
+});
+
+void test('ProvisionCurrentUserHandler retries retryable serialization/unique conflicts idempotently without duplicating records', async () => {
+  const { scope, runtime, usersStore, identitiesStore, accountsStore, membersStore } = createAuthFixture();
+  const winner = new ProvisionCurrentUserHandler({ execute: op => op(scope) }, runtime);
+
+  let attempts = 0;
+  const racingWork: UnitOfWork<AuthScope> = {
+    execute: async operation => {
+      attempts += 1;
+      if (attempts === 1) {
+        // Simulate a concurrent winner committing while this SERIALIZABLE transaction aborts with a conflict.
+        await winner.execute(new ProvisionCurrentUserRequest(adaActor));
+        throw new PersistenceError('concurrent');
+      }
+      return operation(scope);
+    },
+  };
+
+  const loser = new ProvisionCurrentUserHandler(racingWork, runtime);
+  const resolved = await loser.execute(new ProvisionCurrentUserRequest(adaActor));
+
+  assert.equal(attempts, 2);
+  assert.equal(resolved.provisioned, false);
+  assert.equal(resolved.profile.email, 'ada@casepilot.test');
+  assert.equal(usersStore.size, 1);
+  assert.equal(identitiesStore.size, 1);
+  assert.equal(accountsStore.size, 1);
+  assert.equal(membersStore.size, 1);
+});
+
+void test('ProvisionCurrentUserHandler rejects blank subject/email and inactive users', async () => {
+  const { work, runtime, usersStore } = createAuthFixture();
+  const provision = new ProvisionCurrentUserHandler(work, runtime);
+
+  await assert.rejects(
+    provision.execute(new ProvisionCurrentUserRequest({ ...adaActor, subject: '   ' })),
+    ValidationError,
+  );
+  await assert.rejects(
+    provision.execute(new ProvisionCurrentUserRequest({ ...adaActor, email: '   ' })),
+    ValidationError,
+  );
+
+  const first = await provision.execute(new ProvisionCurrentUserRequest(adaActor));
+  const stored = usersStore.get(first.profile.id);
+  assert.ok(stored);
+  stored.status = 'SUSPENDED';
+
+  await assert.rejects(provision.execute(new ProvisionCurrentUserRequest(adaActor)), ForbiddenError);
 });
 
 void test('GetCurrentUserProfileHandler is a pure query rejecting unprovisioned actors and returning active memberships', async () => {
@@ -119,7 +169,7 @@ void test('GetCurrentUserProfileHandler is a pure query rejecting unprovisioned 
 
   await assert.rejects(getProfile.execute(new GetCurrentUserProfileRequest(adaActor)), ForbiddenError);
 
-  await new BootstrapCurrentUserHandler(work, runtime).execute(new BootstrapCurrentUserRequest(adaActor));
+  await new ProvisionCurrentUserHandler(work, runtime).execute(new ProvisionCurrentUserRequest(adaActor));
   const profile = await getProfile.execute(new GetCurrentUserProfileRequest(adaActor));
   assert.equal(profile.profile.email, 'ada@casepilot.test');
   assert.equal(profile.profile.memberships.length, 1);
@@ -127,7 +177,7 @@ void test('GetCurrentUserProfileHandler is a pure query rejecting unprovisioned 
 
 void test('UpdateCurrentUserProfileHandler updates allowed profile fields with optimistic concurrency and rejects empty patches', async () => {
   const { work, runtime } = createAuthFixture();
-  await new BootstrapCurrentUserHandler(work, runtime).execute(new BootstrapCurrentUserRequest(adaActor));
+  await new ProvisionCurrentUserHandler(work, runtime).execute(new ProvisionCurrentUserRequest(adaActor));
 
   const update = new UpdateCurrentUserProfileHandler(work, runtime);
   const updated = await update.execute(new UpdateCurrentUserProfileRequest(adaActor, 1, {
@@ -145,7 +195,7 @@ void test('UpdateCurrentUserProfileHandler updates allowed profile fields with o
   await assert.rejects(update.execute(new UpdateCurrentUserProfileRequest(adaActor, 2, {})), ValidationError);
 });
 
-void test('BootstrapCurrentUserHandler refuses linking an existing user if email is unverified', async () => {
+void test('ProvisionCurrentUserHandler refuses linking an existing user if email is unverified', async () => {
   const { work, runtime, usersStore } = createAuthFixture();
   const existing = new User();
   existing.id = runtime.newId();
@@ -164,9 +214,9 @@ void test('BootstrapCurrentUserHandler refuses linking an existing user if email
   existing.lastLoginAt = null;
   usersStore.set(existing.id, existing);
 
-  const bootstrap = new BootstrapCurrentUserHandler(work, runtime);
+  const provision = new ProvisionCurrentUserHandler(work, runtime);
   await assert.rejects(
-    bootstrap.execute(new BootstrapCurrentUserRequest({ ...adaActor, emailVerified: false })),
+    provision.execute(new ProvisionCurrentUserRequest({ ...adaActor, emailVerified: false })),
     ForbiddenError,
   );
 });

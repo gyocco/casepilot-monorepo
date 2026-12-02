@@ -1,13 +1,21 @@
 import type { Handler } from '@casepilot/cqrs';
-import { ForbiddenError, ValidationError, type CrudRuntime, type UnitOfWork } from '@casepilot/abstractions';
+import {
+  ForbiddenError,
+  PersistenceError,
+  ValidationError,
+  type CrudRuntime,
+  type UnitOfWork,
+} from '@casepilot/abstractions';
 import { BusinessAccount } from '../../../domain/entities/business-account.js';
 import { Member } from '../../../domain/entities/member.js';
 import { User } from '../../../domain/entities/user.js';
 import { UserIdentity } from '../../../domain/entities/user-identity.js';
 import { runCrudPersistence } from '../../shared/crud-persistence.js';
 import { loadCurrentUserProfile, type AuthScope } from '../shared/current-user-profile.response.js';
-import type { BootstrapCurrentUserRequest } from './bootstrap-current-user.request.js';
-import { BootstrapCurrentUserResponse } from './bootstrap-current-user.response.js';
+import type { ProvisionCurrentUserRequest } from './provision-current-user.request.js';
+import { ProvisionCurrentUserResponse } from './provision-current-user.response.js';
+
+const MAX_PROVISION_ATTEMPTS = 3;
 
 function deriveNames(displayName: string | null, email: string): { readonly firstName: string; readonly lastName: string } {
   const source = displayName?.trim();
@@ -21,23 +29,47 @@ function deriveNames(displayName: string | null, email: string): { readonly firs
   return { firstName: (localPart || 'User').slice(0, 120), lastName: 'CasePilot' };
 }
 
-export class BootstrapCurrentUserHandler implements Handler<BootstrapCurrentUserRequest, BootstrapCurrentUserResponse> {
+function isRetryableProvisionConflict(error: unknown): boolean {
+  return error instanceof PersistenceError && (error.reason === 'concurrent' || error.reason === 'unique');
+}
+
+export class ProvisionCurrentUserHandler implements Handler<ProvisionCurrentUserRequest, ProvisionCurrentUserResponse> {
   constructor(
     private readonly work: UnitOfWork<AuthScope>,
     private readonly runtime: CrudRuntime,
   ) {}
 
-  async execute(request: BootstrapCurrentUserRequest): Promise<BootstrapCurrentUserResponse> {
-    return runCrudPersistence(() => this.work.execute(async scope => {
+  async execute(request: ProvisionCurrentUserRequest): Promise<ProvisionCurrentUserResponse> {
+    return runCrudPersistence(async () => {
+      for (let attempt = 1; ; attempt++) {
+        try {
+          return await this.provisionInTransaction(request);
+        } catch (error: unknown) {
+          if (attempt < MAX_PROVISION_ATTEMPTS && isRetryableProvisionConflict(error)) {
+            continue;
+          }
+          throw error;
+        }
+      }
+    });
+  }
+
+  private async provisionInTransaction(request: ProvisionCurrentUserRequest): Promise<ProvisionCurrentUserResponse> {
+    return this.work.execute(async scope => {
       const { actor } = request;
-      const existingIdentity = await scope.userIdentities.getByProviderSubject(actor.provider, actor.subject);
+      const subject = actor.subject.trim();
+      if (!subject) {
+        throw new ValidationError('An authenticated subject is required to provision a CasePilot user.');
+      }
+
+      const existingIdentity = await scope.userIdentities.getByProviderSubject(actor.provider, subject);
       if (existingIdentity) {
         const existingUser = await scope.users.getById(existingIdentity.userId, null);
         if (!existingUser || existingUser.status !== 'ACTIVE') {
           throw new ForbiddenError('User account is not active.');
         }
         const profile = await loadCurrentUserProfile(scope, existingUser);
-        return new BootstrapCurrentUserResponse(profile, false);
+        return new ProvisionCurrentUserResponse(profile, false);
       }
 
       const email = actor.email?.trim().toLowerCase() ?? '';
@@ -61,10 +93,10 @@ export class BootstrapCurrentUserHandler implements Handler<BootstrapCurrentUser
         link.version = 1;
         link.userId = existingByEmail.id;
         link.provider = actor.provider;
-        link.subject = actor.subject;
+        link.subject = subject;
         await scope.userIdentities.add(link);
         const profile = await loadCurrentUserProfile(scope, existingByEmail);
-        return new BootstrapCurrentUserResponse(profile, false);
+        return new ProvisionCurrentUserResponse(profile, false);
       }
 
       const names = deriveNames(actor.displayName, email);
@@ -92,7 +124,7 @@ export class BootstrapCurrentUserHandler implements Handler<BootstrapCurrentUser
       identity.version = 1;
       identity.userId = storedUser.id;
       identity.provider = actor.provider;
-      identity.subject = actor.subject;
+      identity.subject = subject;
       await scope.userIdentities.add(identity);
 
       const account = new BusinessAccount();
@@ -133,7 +165,7 @@ export class BootstrapCurrentUserHandler implements Handler<BootstrapCurrentUser
       await scope.members.add(member);
 
       const profile = await loadCurrentUserProfile(scope, storedUser);
-      return new BootstrapCurrentUserResponse(profile, true);
-    }, 'SERIALIZABLE'));
+      return new ProvisionCurrentUserResponse(profile, true);
+    }, 'SERIALIZABLE');
   }
 }

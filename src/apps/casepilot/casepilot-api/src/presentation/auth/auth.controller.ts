@@ -2,14 +2,14 @@ import { Body, Controller, Get, Header, Inject, Patch, Post } from '@nestjs/comm
 import type { VerifiedIdentity } from '@casepilot/auth';
 import { CurrentIdentity } from '@casepilot/auth/nestjs';
 import { nullableString, numberValue, optionalString, readBody } from '@casepilot/validation/nestjs';
-import { BootstrapCurrentUserHandler } from '../../application/auth/bootstrap-current-user/bootstrap-current-user.handler.js';
-import { BootstrapCurrentUserRequest } from '../../application/auth/bootstrap-current-user/bootstrap-current-user.request.js';
+import { ProvisionCurrentUserHandler } from '../../application/auth/provision-current-user/provision-current-user.handler.js';
+import { ProvisionCurrentUserRequest } from '../../application/auth/provision-current-user/provision-current-user.request.js';
 import { GetCurrentUserProfileHandler } from '../../application/auth/get-current-user-profile/get-current-user-profile.handler.js';
 import { GetCurrentUserProfileRequest } from '../../application/auth/get-current-user-profile/get-current-user-profile.request.js';
 import { UpdateCurrentUserProfileHandler } from '../../application/auth/update-current-user-profile/update-current-user-profile.handler.js';
 import { UpdateCurrentUserProfileRequest } from '../../application/auth/update-current-user-profile/update-current-user-profile.request.js';
 import {
-  BootstrapProfileHttpResponse,
+  ProvisionProfileHttpResponse,
   ProfileEnvelopeHttpResponse,
   toCurrentUserProfileHttpResponse,
 } from './auth-http.response.js';
@@ -17,16 +17,16 @@ import {
 @Controller('auth')
 export class AuthController {
   constructor(
-    @Inject(BootstrapCurrentUserHandler) private readonly bootstrapHandler: BootstrapCurrentUserHandler,
+    @Inject(ProvisionCurrentUserHandler) private readonly provisionHandler: ProvisionCurrentUserHandler,
     @Inject(GetCurrentUserProfileHandler) private readonly getProfileHandler: GetCurrentUserProfileHandler,
     @Inject(UpdateCurrentUserProfileHandler) private readonly updateProfileHandler: UpdateCurrentUserProfileHandler,
   ) {}
 
-  @Post('me/bootstrap')
+  @Post('me/provision')
   @Header('Cache-Control', 'no-store')
-  async bootstrap(@CurrentIdentity() actor: VerifiedIdentity): Promise<BootstrapProfileHttpResponse> {
-    const response = await this.bootstrapHandler.execute(new BootstrapCurrentUserRequest(actor));
-    return new BootstrapProfileHttpResponse(toCurrentUserProfileHttpResponse(response.profile), response.provisioned);
+  async provision(@CurrentIdentity() actor: VerifiedIdentity): Promise<ProvisionProfileHttpResponse> {
+    const response = await this.provisionHandler.execute(new ProvisionCurrentUserRequest(actor));
+    return new ProvisionProfileHttpResponse(toCurrentUserProfileHttpResponse(response.profile), response.provisioned);
   }
 
   @Get('me')

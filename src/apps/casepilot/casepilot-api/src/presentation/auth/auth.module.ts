@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import type { UnitOfWork } from '@casepilot/abstractions';
 import { systemCrudRuntime } from '@casepilot/abstractions/node';
 import { DatabaseConnection, TypeOrmUnitOfWork } from '@casepilot/persistence/typeorm';
-import { BootstrapCurrentUserHandler } from '../../application/auth/bootstrap-current-user/bootstrap-current-user.handler.js';
+import { ProvisionCurrentUserHandler } from '../../application/auth/provision-current-user/provision-current-user.handler.js';
 import { GetCurrentUserProfileHandler } from '../../application/auth/get-current-user-profile/get-current-user-profile.handler.js';
 import type { AuthScope } from '../../application/auth/shared/current-user-profile.response.js';
 import { UpdateCurrentUserProfileHandler } from '../../application/auth/update-current-user-profile/update-current-user-profile.handler.js';
@@ -29,10 +29,10 @@ const AUTH_WORK = Symbol('Auth_WORK');
         })),
     },
     {
-      provide: BootstrapCurrentUserHandler,
+      provide: ProvisionCurrentUserHandler,
       inject: [AUTH_WORK],
-      useFactory: (work: UnitOfWork<AuthScope>): BootstrapCurrentUserHandler =>
-        new BootstrapCurrentUserHandler(work, systemCrudRuntime),
+      useFactory: (work: UnitOfWork<AuthScope>): ProvisionCurrentUserHandler =>
+        new ProvisionCurrentUserHandler(work, systemCrudRuntime),
     },
     {
       provide: GetCurrentUserProfileHandler,

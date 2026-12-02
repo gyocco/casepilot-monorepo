@@ -37,8 +37,8 @@ void describe('professional services CRUD with migrated, isolated PostgreSQL', {
 
   before(async () => {
     fixture = await startApiFixture();
-    const bootstrap = await json(await authed('/auth/me/bootstrap', 'POST'), 201);
-    ownerUserId = id(record(bootstrap.profile));
+    const provision = await json(await authed('/auth/me/provision', 'POST'), 201);
+    ownerUserId = id(record(provision.profile));
     for (const definition of resourceFixtures) {
       const route = definition.tenant ? path(definition.resource) : `/${definition.resource}`;
       const body = await json(await authed(route, 'POST', definition.data(ids)), 201);

@@ -89,6 +89,8 @@ export class FirebaseAuthAdapter implements AuthProviderAdapter {
       const trimmedName = displayName.trim();
       if (trimmedName.length > 0) {
         await updateProfile(credential.user, { displayName: trimmedName });
+        // Refresh the ID token so backend provisioning immediately receives the updated display name claim.
+        await credential.user.getIdToken(true);
       }
       return mapFirebaseUser(credential.user);
     } catch (error: unknown) {

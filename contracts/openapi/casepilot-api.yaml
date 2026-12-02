@@ -69,9 +69,9 @@ paths:
                         enum: [UNEXPECTED_ERROR]
         default:
           $ref: '#/components/responses/ApiError'
-  /auth/me/bootstrap:
+  /auth/me/provision:
     post:
-      operationId: bootstrapCurrentUser
+      operationId: provisionCurrentUser
       summary: Resuelve o aprovisiona idempotentemente el usuario autenticado, su identidad externa y su cuenta personal inicial
       responses:
         '201':
@@ -84,7 +84,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BootstrapProfileResponse'
+                $ref: '#/components/schemas/ProvisionProfileResponse'
         default:
           $ref: '#/components/responses/ApiError'
   /auth/me:
@@ -3967,7 +3967,7 @@ components:
       properties:
         profile:
           $ref: '#/components/schemas/CurrentUserProfile'
-    BootstrapProfileResponse:
+    ProvisionProfileResponse:
       type: object
       additionalProperties: false
       required: [profile, provisioned]

@@ -31,7 +31,7 @@ export class ProfileEnvelopeHttpResponse {
   constructor(public readonly profile: CurrentUserProfileHttpResponse) {}
 }
 
-export class BootstrapProfileHttpResponse {
+export class ProvisionProfileHttpResponse {
   constructor(
     public readonly profile: CurrentUserProfileHttpResponse,
     public readonly provisioned: boolean,
