@@ -8,9 +8,10 @@ La SPA implementa Angular 21 LTS/TypeScript, Angular Material y Tailwind. Materi
 
 ## Organización y componentes
 
-- `src/app/` compone providers y rutas; `src/shell/` contiene layout/navegación transversal; `src/features/<feature>/` agrupa rutas, páginas y responsabilidades relacionadas.
+- `casepilot-web/src/` mantiene exactamente **4 carpetas raíz cerradas** (`app/`, `core/`, `shared/`, `features/`, según [ADR 0024](../../docs/adr/0024-frontend-closed-root-folders.md)): no se pueden agregar carpetas raíz nuevas ni eliminar ninguna de estas 4.
+- `src/app/` compone providers, rutas raíz y el layout/navegación transversal en `src/app/shell/`; `src/features/<feature>/` agrupa rutas, páginas y responsabilidades relacionadas.
 - Cuando exista contenido, usa `pages/`, `components/`, `state/`, `data-access/` y `models/` dentro de la feature. La UI llama a fachadas/estado; los clientes y mappers permanecen en data-access.
-- Capacidades de varias features de la app pertenecen a `core/<capability>/` o `shared/<capability>/`; no conocen features. Auth control, mensajes y notificaciones futuros siguen esa propiedad, sin carpetas vacías ni implementación ficticia.
+- Capacidades de varias features de la app pertenecen a `src/core/<capability>/` (infraestructura técnica y configuración global sin componentes UI: `auth/`, `config/`, `http/`, `platform/`, `theme/`) o `src/shared/<capability>/` (UI y capacidades transversales específicas de CasePilot como `notifications/` o `messages/`). Ninguna conoce `features/` ni `app/`, y `core/` tampoco depende de `shared/`. Consulta la matriz de decisión en [arquitectura frontend](../../docs/architecture/frontend-architecture.md).
 - UI general reutilizable pertenece a `src/libs/frontend/pilot-ui-kit/`; no incluye rutas, permisos ni negocio de CasePilot. Usa su entrada pública.
 - Componentes standalone/OnPush, inputs/outputs tipados, TypeScript y templates estrictos. Usa identidad estable y `track` en listas. Estado derivado se calcula desde una fuente de verdad; recursos/suscripciones tienen dueño y liberación.
 - Angular Router carga features de forma lazy. La UI consume APIs NestJS y contratos; autorización/negocio se validan en backend.
@@ -18,7 +19,7 @@ La SPA implementa Angular 21 LTS/TypeScript, Angular Material y Tailwind. Materi
 ## Temas, recursos y Tailwind
 
 - Colores de componentes, estilos, templates y SVG DEBEN usar roles del kit: `PILOT_COLOR`, `PILOT_COLOR_VARIABLE`, nombres CSS registrados o utilidades semánticas como `bg-surface`/`text-primary`. Se prohíben valores literales y paletas Tailwind predeterminadas.
-- Los valores concretos solo son datos de la paleta base o de `src/theme/*.theme.ts`. No se redefinen variables de color en consumidores.
+- Los valores concretos solo son datos de la paleta base o de `src/core/theme/*.theme.ts`. No se redefinen variables de color en consumidores.
 - Logos, iconos, imágenes, GIFs/animaciones y vídeos se resuelven por nombre con `pilot-asset`. La app instala archivos en `public/themes/` y paths en manifiestos; una variante de tema cambia sus recursos sin editar componentes.
 - Respeta el fallback al tema inicial y reduced motion. Nuevos formatos requieren un renderer/adaptador y pruebas propios.
 - Tailwind organiza layout, spacing y mejoras responsive; CSS local resuelve reglas que no convenga expresar como utilities. Mantén nombres de clases detectables por el compilador.

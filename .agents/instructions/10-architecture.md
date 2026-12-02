@@ -4,7 +4,7 @@
 
 La guía canónica es [Arquitectura del monorepo](../../docs/architecture/monorepo-architecture.md).
 
-Para frontend aplica [arquitectura frontend](../../docs/architecture/frontend-architecture.md), el [catálogo FRT](../../docs/architecture/frontend-architecture-rules.md) y su [cobertura ejecutable](../../tools/frontend-architecture/README.md). La SPA organiza features, shell, core y shared; el kit visual mantiene su entrada pública, tokens y recursos por nombre.
+Para frontend aplica [arquitectura frontend](../../docs/architecture/frontend-architecture.md), el [catálogo FRT](../../docs/architecture/frontend-architecture-rules.md) y su [cobertura ejecutable](../../tools/frontend-architecture/README.md). La SPA usa exactamente **4 carpetas raíz cerradas** en `src/`: `app/` (con `app/shell/`), `core/` (con `core/theme/`), `shared/` y `features/` ([ADR 0024](../../docs/adr/0024-frontend-closed-root-folders.md)); el kit visual mantiene su entrada pública, tokens y recursos por nombre.
 
 Para backend, la fuente de diseño es [Arquitectura base backend](../../docs/architecture/backend-architecture-baseline.md) y la fuente normativa es [Reglas obligatorias de la arquitectura base backend](../../docs/architecture/backend-architecture-baseline-rules.md). La [arquitectura particular de CasePilot](../../docs/architecture/casepilot-backend-architecture.md) registra su adopción. DEBE aplicar la skill [backend-architecture](../skills/backend-architecture/SKILL.md) y todas las reglas activas. En el backend, toda lógica de negocio y de casos de uso vive exclusivamente en Application; Domain contiene datos y contratos sin comportamiento de negocio. La decisión se registra en el [ADR 0002](../../docs/adr/0002-backend-application-owned-business-logic.md).
 

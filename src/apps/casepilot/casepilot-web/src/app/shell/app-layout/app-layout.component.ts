@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { PilotAssetComponent } from '@casepilot/pilot-ui-kit';
-import { AuthFacade } from '../../core/auth/auth.facade';
-import { APP_ASSET } from '../../theme/asset-names';
+import { AuthFacade } from '../../../core/auth/auth.facade';
+import { APP_ASSET } from '../../../core/theme/asset-names';
 
 @Component({
   selector: 'cp-app-layout',

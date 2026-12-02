@@ -1,6 +1,6 @@
 import type { Routes } from '@angular/router';
 import { authGuard } from '../core/auth/auth.guards';
-import { AppLayoutComponent } from '../shell/app-layout/app-layout.component';
+import { AppLayoutComponent } from './shell/app-layout/app-layout.component';
 
 export const APP_ROUTES: Routes = [
   {

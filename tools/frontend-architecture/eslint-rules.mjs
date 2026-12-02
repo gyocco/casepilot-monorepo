@@ -1,7 +1,7 @@
 import path from 'node:path';
 
 const normalize = value => value.replaceAll('\\', '/');
-const integrations = /\/(?:core\/[^/]+\/|features\/[^/]+\/data-access\/)/;
+const integrations = /\/(?:core\/(?!theme\/)[^/]+\/|features\/[^/]+\/data-access\/)/;
 const authAdapter = /\/core\/auth\//;
 const platformAdapter = /\/(?:core\/platform\/|theme\/pilot-theme-host\.ts$)/;
 

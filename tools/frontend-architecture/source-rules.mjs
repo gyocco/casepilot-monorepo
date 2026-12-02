@@ -1,3 +1,4 @@
+import { existsSync, readdirSync } from 'node:fs';
 import { Project, Node, SyntaxKind } from 'ts-morph';
 import { parseTemplate, TmplAstRecursiveVisitor, tmplAstVisitAll, RecursiveAstVisitor, BindingType } from '@angular/compiler';
 import postcss from 'postcss';
@@ -6,12 +7,53 @@ import valueParser from 'postcss-value-parser';
 import colorNames from 'color-name';
 import { WEB_SOURCE, KIT_SOURCE } from './dependency-rules.mjs';
 
+export const WEB_ROOT_DIRECTORIES = Object.freeze(['app', 'core', 'features', 'shared']);
+export const WEB_ROOT_FILES = Object.freeze(['main.ts', 'index.html', 'styles.css', 'material.scss']);
+
 const paletteFile = `${KIT_SOURCE}/theme/default-colors.ts`;
 const tokenFile = `${KIT_SOURCE}/theme/color-tokens.ts`;
 const assetRenderer = `${KIT_SOURCE}/components/asset/pilot-asset.component.ts`;
 const colorFunctions = new Set(['rgb', 'rgba', 'hsl', 'hsla', 'hwb', 'lab', 'lch', 'oklab', 'oklch', 'color']);
 const assetPath = /(?:^|\/)[^\s]+\.(?:svg|png|jpe?g|webp|avif|gif|mp4|webm|lottie)(?:[?#].*)?$/i;
 const normalize = value => value.replaceAll('\\', '/');
+
+/** Validates the exact closed set of 4 top-level folders and root entry files under casepilot-web/src/. */
+export function checkWebRootStructure({ directories = [], files = [] }) {
+  const errors = [];
+  const allowedDirs = new Set(WEB_ROOT_DIRECTORIES);
+  const allowedFiles = new Set(WEB_ROOT_FILES);
+  const presentDirs = new Set(directories);
+  for (const required of WEB_ROOT_DIRECTORIES) {
+    if (!presentDirs.has(required)) {
+      errors.push(`${WEB_SOURCE}: FRT-001: Missing required top-level directory "${required}/". The 4 closed root folders are: ${WEB_ROOT_DIRECTORIES.map(name => `${name}/`).join(', ')}.`);
+    }
+  }
+  for (const directory of directories) {
+    if (!allowedDirs.has(directory)) {
+      errors.push(`${WEB_SOURCE}/${directory}: FRT-001: Forbidden top-level directory "${directory}/". Only the 4 closed root folders are allowed: ${WEB_ROOT_DIRECTORIES.map(name => `${name}/`).join(', ')}.`);
+    }
+  }
+  for (const file of files) {
+    if (!allowedFiles.has(file)) {
+      errors.push(`${WEB_SOURCE}/${file}: FRT-001: Forbidden root file "${file}". Place application sources inside app/, core/, features/, or shared/.`);
+    }
+  }
+  return errors;
+}
+
+/** Reads direct entries of casepilot-web/src/ on disk and enforces the exact 4 closed top-level folders. */
+export function checkWebRootDirectory(webSourceDirectory) {
+  if (!existsSync(webSourceDirectory)) {
+    return [`${WEB_SOURCE}: FRT-001: Application source root directory does not exist.`];
+  }
+  const directories = [];
+  const files = [];
+  for (const entry of readdirSync(webSourceDirectory, { withFileTypes: true })) {
+    if (entry.isDirectory()) directories.push(entry.name);
+    else files.push(entry.name);
+  }
+  return checkWebRootStructure({ directories, files });
+}
 
 /** Analyzes actual TS/Angular/PostCSS ASTs. Files use repository-relative paths. */
 export function checkSources(files) {
@@ -109,14 +151,17 @@ export function checkSources(files) {
     tmplAstVisitAll(new TemplateVisitor(), parsed.nodes);
   }
 
+  for (const file of Object.keys(files).map(normalize)) {
+    const local = file.startsWith(`${WEB_SOURCE}/`) ? file.slice(WEB_SOURCE.length + 1) : undefined;
+    if (local && !/^(?:app|core|features|shared)\//.test(local) && !WEB_ROOT_FILES.includes(local)) {
+      report(file, 'FRT-001', 'Place application sources inside one of the 4 closed root folders: app/, core/, features/, or shared/.');
+    }
+  }
+
   for (const source of sources) {
     const file = source.getFilePath().slice(1);
-    const themeManifest = new RegExp(`^${WEB_SOURCE}/theme/[^/]+\\.theme\\.ts$`).test(file);
+    const themeManifest = new RegExp(`^${WEB_SOURCE}/core/theme/[^/]+\\.theme\\.ts$`).test(file);
     const allowColors = file === paletteFile || themeManifest;
-    const local = file.startsWith(`${WEB_SOURCE}/`) ? file.slice(WEB_SOURCE.length + 1) : undefined;
-    if (local && !/^(?:app|features|core|shared|shell|theme)\//.test(local) && !/^(?:main\.ts|index\.html|styles\.css|material\.scss)$/.test(local)) {
-      report(file, 'FRT-001', 'Place application sources under their feature or a defined shared/composition responsibility.');
-    }
     if (themeManifest && (source.getClasses().length || source.getFunctions().length)) report(file, 'FRT-004', 'Theme manifests contain data, not component or service implementations.');
     const imports = source.getImportDeclarations();
     const angularNames = new Map();
@@ -137,6 +182,9 @@ export function checkSources(files) {
         return isAngularSymbol(Node.isCallExpression(expression) ? expression.getExpression() : expression, 'Component');
       });
       if (!decorator) continue;
+      if (file.startsWith(`${WEB_SOURCE}/core/`)) {
+        report(file, 'FRT-002', 'UI components do not belong in core/; place transversal layout in app/shell/ or reusable app UI in shared/.');
+      }
       const config = decorator.getArguments()[0];
       if (!config || !Node.isObjectLiteralExpression(config)) { report(file, 'FRT-003', 'Use inspectable component metadata.'); continue; }
       const property = name => {

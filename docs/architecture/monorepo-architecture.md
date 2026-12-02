@@ -157,7 +157,7 @@ No es necesario crear todas las subcarpetas por adelantado. Cuando el código ex
 
 La estructura interna puede variar entre web, mobile y API. La regla importante es que la aplicación componga su experiencia y no se convierta en una librería compartida por otra aplicación.
 
-La SPA concreta esta guía con `src/app/` para composición, `src/shell/` para layout, `src/features/<feature>/` para grupos de páginas/casos de uso, y `src/core/`/`src/shared/` para capacidades transversales cuando exista contenido. La fuente canónica de ese diseño es [frontend-architecture.md](frontend-architecture.md); no se crean carpetas vacías para completar su árbol.
+La SPA concreta esta guía con **4 carpetas raíz cerradas y permanentes** en `src/`: `src/app/` para composición y layout transversal (`src/app/shell/`), `src/core/` para infraestructura técnica y configuración/temas (`src/core/theme/`), `src/shared/` para capacidades y UI transversales de CasePilot, y `src/features/<feature>/` para slices verticales lazy-loaded ([ADR 0024](../adr/0024-frontend-closed-root-folders.md)). No se pueden agregar ni eliminar carpetas raíz en `casepilot-web/src/`. La fuente canónica y la matriz de decisión viven en [frontend-architecture.md](frontend-architecture.md).
 
 Por ejemplo, la raíz del proyecto API mantiene separados fuentes, pruebas y configuración:
 

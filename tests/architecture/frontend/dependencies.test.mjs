@@ -46,17 +46,20 @@ function cruise(files) {
   }
 }
 
-test('FRT-001/FRT-002 allow public UI imports and page -> state -> data-access dependencies', () => {
+test('FRT-001/FRT-002 allow public UI imports, strict 4-layer DAG and page -> state -> data-access dependencies', () => {
   const result = cruise({
-    [`${web}/features/auth/pages/login.ts`]: "import { ui } from '@casepilot/pilot-ui-kit'; import { state } from '../state/session'; export const page = [ui, state];",
+    [`${web}/core/theme/asset-names.ts`]: 'export const APP_ASSET = { logo: "brand.logo" } as const;',
+    [`${web}/shared/notifications/toast.ts`]: "import { APP_ASSET } from '../../core/theme/asset-names'; export const toast = APP_ASSET.logo;",
+    [`${web}/app/shell/layout.ts`]: "import { toast } from '../../shared/notifications/toast'; export const layout = toast;",
+    [`${web}/features/auth/pages/login.ts`]: "import { ui } from '@casepilot/pilot-ui-kit'; import { state } from '../state/session'; import { toast } from '../../../shared/notifications/toast'; export const page = [ui, state, toast];",
     [`${web}/features/auth/state/session.ts`]: "export { value as state } from '../data-access/client';",
     [`${web}/features/auth/data-access/client.ts`]: 'export const value = true;',
   });
   assert.equal(result.status, 0, result.output);
 });
 
-test('FRT-002 rejects cross-feature types/aliases/reexports and shared dependencies on features', () => {
-  for (const origin of [`${web}/features/cases/page.ts`, `${web}/shared/notification.ts`, `${web}/core/auth/state.ts`, `${web}/shell/bridge.ts`]) {
+test('FRT-002 rejects cross-feature, core/shared/shell -> features, core -> shared and features -> app dependencies', () => {
+  for (const origin of [`${web}/features/cases/page.ts`, `${web}/shared/notification.ts`, `${web}/core/auth/state.ts`, `${web}/app/shell/bridge.ts`]) {
     const result = cruise({
       [origin]: "export type { Session } from '@auth/bridge';",
       [`${web}/features/auth/bridge.ts`]: "export type { Session } from './models/session';",
@@ -66,6 +69,18 @@ test('FRT-002 rejects cross-feature types/aliases/reexports and shared dependenc
     assert.match(result.output, /FRT-002/);
     assert.doesNotMatch(result.output, /resolvable-imports/);
   }
+
+  const coreToShared = cruise({
+    [`${web}/core/auth/facade.ts`]: "export { toast } from '../../shared/notifications/toast';",
+    [`${web}/shared/notifications/toast.ts`]: 'export const toast = true;',
+  });
+  assert.match(coreToShared.output, /FRT-002-core-no-shared-features-or-composition/);
+
+  const featureToAppShell = cruise({
+    [`${web}/features/auth/pages/login.ts`]: "export { layout } from '../../../app/shell/layout';",
+    [`${web}/app/shell/layout.ts`]: 'export const layout = true;',
+  });
+  assert.match(featureToAppShell.output, /FRT-002-features-no-composition/);
 });
 
 test('FRT-002 rejects direct page data-access imports while allowing facade orchestration', () => {

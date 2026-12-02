@@ -34,13 +34,13 @@ Las e2e levantan y cierran su propio servidor local en 4200; detén cualquier de
 
 ## Arquitectura
 
-La fuente de diseño es [arquitectura frontend](../../../../docs/architecture/frontend-architecture.md); las obligaciones son [FRT-001 a FRT-012](../../../../docs/architecture/frontend-architecture-rules.md); el alcance acreditado está en [validadores frontend](../../../../tools/frontend-architecture/README.md). `app/` compone; `shell/` contiene el layout; `features/auth/` contiene rutas/páginas; `theme/` registra recursos y paletas. `core/` y `shared/` se incorporarán con capacidades transversales reales, sin carpetas vacías ni imports de features.
+La fuente de diseño y la matriz de decisión son [arquitectura frontend](../../../../docs/architecture/frontend-architecture.md); las obligaciones son [FRT-001 a FRT-012](../../../../docs/architecture/frontend-architecture-rules.md) y [ADR 0024](../../../../docs/adr/0024-frontend-closed-root-folders.md); el alcance acreditado está en [validadores frontend](../../../../tools/frontend-architecture/README.md). `src/` mantiene exactamente **4 carpetas raíz cerradas** (sin altas ni bajas): `app/` (composición raíz y layout en `app/shell/`), `core/` (infraestructura técnica sin UI y temas en `core/theme/`), `shared/` (UI/capacidades transversales de CasePilot) y `features/` (slices verticales lazy).
 
 El frontend consume APIs NestJS y contratos: no importa backend, PostgreSQL, SDKs administrativos ni persistencia. Todas las pruebas propias permanecen en `test/`; las regresiones del gate compartido pertenecen a `tests/architecture/frontend/`.
 
 ## Temas y recursos
 
-[casepilot.theme.ts](src/theme/casepilot.theme.ts) registra `default` y una variante de ejemplo `christmas`. [asset-names.ts](src/theme/asset-names.ts) publica nombres lógicos; los archivos están en `public/themes/`. El kit aplica colores globales y resuelve recursos por nombre con fallback al tema inicial. No se habilita un selector de tema en el login placeholder; futuras funcionalidades podrán llamar a `PilotThemeService.setTheme(id)`.
+[casepilot.theme.ts](src/core/theme/casepilot.theme.ts) registra `default` y una variante de ejemplo `christmas`. [asset-names.ts](src/core/theme/asset-names.ts) publica nombres lógicos; los archivos están en `public/themes/`. El kit aplica colores globales y resuelve recursos por nombre con fallback al tema inicial. No se habilita un selector de tema en el login; futuras funcionalidades podrán llamar a `PilotThemeService.setTheme(id)`.
 
 No uses colores literales ni paletas Tailwind como `bg-red-500`. Usa utilidades semánticas (`bg-surface`, `text-primary`, `border-outline`), variables CSS registradas o `PILOT_COLOR`/`PILOT_COLOR_VARIABLE` de la entrada pública del kit. Los valores de paleta se definen solo como datos de tema.
 

@@ -16,8 +16,8 @@ test('FRT-007 permits technical adapters while rejecting HTTP/providers in compo
   const code = "export { HttpClient as Network } from '@angular/common/http';";
   assert.deepEqual(await messages('src/core/api/client.ts', code), []);
   assert.deepEqual(await messages('src/features/auth/data-access/client.ts', code), []);
-  for (const file of ['src/features/auth/pages/login/login.page.ts', 'src/features/auth/state/session.ts']) {
-    assert.ok((await messages(file, code)).some(message => message.includes('FRT-007')));
+  for (const file of ['src/features/auth/pages/login/login.page.ts', 'src/features/auth/state/session.ts', 'src/core/theme/casepilot.theme.ts']) {
+    assert.ok((await messages(file, code)).some(message => message.includes('FRT-007')), file);
   }
   const firebaseCode = "export { getAuth } from 'firebase/auth';";
   assert.deepEqual(await messages('src/core/auth/firebase-auth.adapter.ts', firebaseCode), []);
@@ -29,6 +29,8 @@ test('FRT-007 permits technical adapters while rejecting HTTP/providers in compo
 test('FRT-007 rejects browser capabilities and global fetch outside adapters', async () => {
   assert.ok((await messages('src/features/auth/pages/login/login.page.ts', 'export const value = window.location.href;')).some(message => message.includes('FRT-007')));
   assert.ok((await messages('src/features/auth/pages/login/login.page.ts', 'export const value = fetch("/api");')).some(message => message.includes('FRT-007')));
+  assert.ok((await messages('src/core/theme/casepilot.theme.ts', 'export const value = fetch("/api");')).some(message => message.includes('FRT-007')));
+  assert.deepEqual(await messages('src/core/config/app-config.ts', 'export const value = fetch("/app-config.json");'), []);
   assert.deepEqual(await messages('src/core/platform/location.ts', 'export const value = window.location.href;'), []);
   assert.deepEqual(await messages('src/features/auth/pages/login/login.page.ts', 'export function name(window: { title: string }): string { return window.title; }'), []);
 });

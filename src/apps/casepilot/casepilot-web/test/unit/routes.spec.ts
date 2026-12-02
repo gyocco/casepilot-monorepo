@@ -13,7 +13,7 @@ import {
   type UserProfile,
 } from '../../src/core/auth/auth.models';
 import { APP_CONFIG, DEFAULT_LOCAL_APP_CONFIG } from '../../src/core/config/app-config';
-import { CASEPILOT_THEMES } from '../../src/theme/casepilot.theme';
+import { CASEPILOT_THEMES } from '../../src/core/theme/casepilot.theme';
 
 const sampleProfile: UserProfile = {
   id: '00000000-0000-4000-8000-000000000010',
