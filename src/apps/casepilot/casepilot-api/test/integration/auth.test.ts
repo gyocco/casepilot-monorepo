@@ -41,11 +41,11 @@ void describe('authentication and Application-owned authorization with migrated 
     }
   });
 
-  void it('rejects unprovisioned identities on GET /auth/me and provisions idempotently via POST /auth/me/bootstrap', async () => {
+  void it('rejects unprovisioned identities on GET /auth/me and provisions idempotently via POST /auth/me/provision', async () => {
     const denied = await json(await fixture.request('/auth/me', 'GET', undefined, 'owner-token'), 403);
     assert.equal(denied.code, 'FORBIDDEN_ERROR');
 
-    const first = await json(await fixture.request('/auth/me/bootstrap', 'POST', undefined, 'owner-token'), 201);
+    const first = await json(await fixture.request('/auth/me/provision', 'POST', undefined, 'owner-token'), 201);
     assert.equal(first.provisioned, true);
     const profile = record(first.profile);
     assert.equal(profile.email, 'owner.fixture@casepilot.test');
@@ -57,12 +57,32 @@ void describe('authentication and Application-owned authorization with migrated 
     ownerAccountId = String(primary.businessAccountId);
     ownerMemberId = String(primary.memberId);
 
-    const second = await json(await fixture.request('/auth/me/bootstrap', 'POST', undefined, 'owner-token'), 201);
+    const second = await json(await fixture.request('/auth/me/provision', 'POST', undefined, 'owner-token'), 201);
     assert.equal(second.provisioned, false);
     assert.equal(record(second.profile).id, profile.id);
 
     const read = await json(await fixture.request('/auth/me', 'GET', undefined, 'owner-token'), 200);
     assert.deepEqual(read.profile, profile);
+  });
+
+  void it('handles concurrent POST /auth/me/provision calls atomically without duplicates or partial records', async () => {
+    const [resA, resB] = await Promise.all([
+      fixture.request('/auth/me/provision', 'POST', undefined, 'outsider-token'),
+      fixture.request('/auth/me/provision', 'POST', undefined, 'outsider-token'),
+    ]);
+    const bodyA = await json(resA, 201);
+    const bodyB = await json(resB, 201);
+    const profileA = record(bodyA.profile);
+    const profileB = record(bodyB.profile);
+
+    assert.equal(profileA.id, profileB.id);
+    assert.equal(
+      [bodyA.provisioned, bodyB.provisioned].filter(flag => flag === true).length,
+      1,
+      'Exactly one concurrent call should report provisioned=true',
+    );
+    assert.equal((profileA.memberships as unknown[]).length, 1);
+    assert.equal((profileB.memberships as unknown[]).length, 1);
   });
 
   void it('updates own profile fields with optimistic version check', async () => {
@@ -83,9 +103,9 @@ void describe('authentication and Application-owned authorization with migrated 
   });
 
   void it('enforces tenant isolation and role permissions across business accounts and tenant resources', async () => {
-    await json(await fixture.request('/auth/me/bootstrap', 'POST', undefined, 'outsider-token'), 201);
-    const viewerBootstrap = await json(await fixture.request('/auth/me/bootstrap', 'POST', undefined, 'viewer-token'), 201);
-    viewerUserId = String(record(viewerBootstrap.profile).id);
+    await json(await fixture.request('/auth/me/provision', 'POST', undefined, 'outsider-token'), 201);
+    const viewerProvision = await json(await fixture.request('/auth/me/provision', 'POST', undefined, 'viewer-token'), 201);
+    viewerUserId = String(record(viewerProvision.profile).id);
 
     // Owner can read own account and create cases inside it
     await json(await fixture.request(`/business-accounts/${ownerAccountId}`, 'GET', undefined, 'owner-token'), 200);

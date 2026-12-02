@@ -3,7 +3,6 @@ import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 import { AppConfigStore } from '../../../core/config/app-config';
 import type {
-  BootstrapProfileResponse,
   BusinessAccountEnvelopeResponse,
   ProfileEnvelopeResponse,
   UpdateProfilePayload,
@@ -16,10 +15,6 @@ export class ProfileApi {
 
   private baseUrl(): string {
     return this.configStore.config().apiBaseUrl;
-  }
-
-  bootstrapCurrentUser(): Observable<BootstrapProfileResponse> {
-    return this.http.post<BootstrapProfileResponse>(`${this.baseUrl()}/auth/me/bootstrap`, {});
   }
 
   getCurrentUserProfile(): Observable<ProfileEnvelopeResponse> {

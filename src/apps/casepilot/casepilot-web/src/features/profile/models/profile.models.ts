@@ -1,34 +1,8 @@
-export interface UserAccountMembership {
-  readonly memberId: string;
-  readonly businessAccountId: string;
-  readonly accountName: string;
-  readonly accountStatus: string;
-  readonly role: string;
-  readonly memberStatus: string;
-}
-
-export interface UserProfile {
-  readonly id: string;
-  readonly email: string;
-  readonly emailVerifiedAt: string | null;
-  readonly firstName: string;
-  readonly lastName: string;
-  readonly displayName: string | null;
-  readonly locale: string | null;
-  readonly timezone: string | null;
-  readonly status: string;
-  readonly version: number;
-  readonly memberships: readonly UserAccountMembership[];
-}
-
-export interface BootstrapProfileResponse {
-  readonly profile: UserProfile;
-  readonly provisioned: boolean;
-}
-
-export interface ProfileEnvelopeResponse {
-  readonly profile: UserProfile;
-}
+export type {
+  ProfileEnvelopeResponse,
+  UserAccountMembership,
+  UserProfile,
+} from '../../../core/auth/auth.models';
 
 export interface UpdateProfilePayload {
   readonly version: number;
